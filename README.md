@@ -3,7 +3,7 @@
 A Windows launcher for [Minecraft Console Client (MCC)](https://github.com/MCCTeam/Minecraft-Console-Client)
 with a themed UI, log view, minimap, WASD controls and inventory panel.
 
-Made by **Agio12 (aerys)**.
+Made by **Agio12 (ex.aerys)**.
 
 ## Requirements
 - Windows (uses the .NET Framework compiler that ships with Windows)
