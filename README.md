@@ -1,0 +1,33 @@
+# AerionCraft
+
+A Windows launcher for [Minecraft Console Client (MCC)](https://github.com/MCCTeam/Minecraft-Console-Client)
+with a themed UI, log view, minimap, WASD controls and inventory panel.
+
+Made by **Agio12 (aerys)**.
+
+## Requirements
+- Windows (uses the .NET Framework compiler that ships with Windows)
+- A Minecraft server running in **offline ("cracked") mode**
+
+## Build and run
+1. Download `MinecraftClient.exe` from the
+   [MCC releases](https://github.com/MCCTeam/Minecraft-Console-Client/releases)
+   and put it in this folder.
+2. Make sure you extracted everything (do not run from inside a zip).
+3. Double-click `build.bat`. It compiles `AerionCraft.cs` into `AerionCraft.exe`.
+4. Double-click `AerionCraft.exe`.
+5. Enter any username in **Login** (no password), a server address in **Server**, and press **Launch**.
+
+Keep `AerionCraft.exe`, `MinecraftClient.exe` and `MinecraftClient.ini` in the same folder.
+`MinecraftClient.ini` is MCC's settings file (Minecraft version is set to 1.19).
+
+## Troubleshooting
+- **SmartScreen warning:** the app isn't code-signed. Click "More info" -> "Run anyway".
+- **Server won't connect:** test directly in cmd:
+  `MinecraftClient.exe YourName - server.address`
+  Check that the server is offline-mode and its version matches the one in `MinecraftClient.ini`.
+
+## License
+AerionCraft is released under the [MIT License](LICENSE).
+Minecraft Console Client is licensed under CDDL-1.0 - see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Not affiliated with Mojang or Microsoft.
