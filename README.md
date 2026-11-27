@@ -5,6 +5,8 @@ with a themed UI, log view, minimap, WASD controls and inventory panel.
 
 Made by **Agio12 (ex.aerys)**.
 
+![AerionCraft screenshot](docs/screenshot.png)
+
 ## Requirements
 - Windows (uses the .NET Framework compiler that ships with Windows)
 - A Minecraft server running in **offline ("cracked") mode**
@@ -20,6 +22,9 @@ Made by **Agio12 (ex.aerys)**.
 
 Keep `AerionCraft.exe`, `MinecraftClient.exe` and `MinecraftClient.ini` in the same folder.
 `MinecraftClient.ini` is MCC's settings file (Minecraft version is set to 1.19).
+
+## Game panel
+The minimap, WASD controls and inventory on the right talk to MCC's built-in MCP server. It starts only after you join a server (it's already enabled in `MinecraftClient.ini`), so the panel shows "MCP server isn't reachable" until then.
 
 ## Troubleshooting
 - **SmartScreen warning:** the app isn't code-signed. Click "More info" -> "Run anyway".
