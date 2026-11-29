@@ -370,6 +370,91 @@ static class Native
     }
 }
 
+// Writes MCC's console output to a plain-text file: colour codes stripped, one timestamp per line.
+class ChatLogger
+{
+    static readonly Regex Ansi = new Regex("\x1B\\[[0-9;?]*[A-Za-z]", RegexOptions.Compiled);
+    static readonly Regex Section = new Regex("\u00A7[0-9a-fk-orA-FK-OR]", RegexOptions.Compiled);
+    StreamWriter w;
+    StringBuilder partial = new StringBuilder();
+    public string FilePath;
+
+    public static string LogDir()
+    {
+        string d = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+        try { Directory.CreateDirectory(d); string t = Path.Combine(d, ".w"); File.WriteAllText(t, ""); File.Delete(t); return d; }
+        catch { }
+        d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AerionCraft", "logs");
+        try { Directory.CreateDirectory(d); } catch { }
+        return d;
+    }
+
+    public bool Open(string server)
+    {
+        Close();
+        try
+        {
+            string name = server;
+            foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+            name = name.Trim();
+            if (name.Length == 0) name = "server";
+            if (name.Length > 60) name = name.Substring(0, 60);
+            FilePath = Path.Combine(LogDir(), "chat-" + name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
+            w = new StreamWriter(new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(true));
+            w.AutoFlush = true;
+            w.WriteLine("# AerionCraft chat log - " + (server.Length > 0 ? server : "unknown server") + " - started " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            return true;
+        }
+        catch { w = null; return false; }
+    }
+
+    public bool IsOpen { get { return w != null; } }
+
+    public void Feed(string raw)
+    {
+        if (w == null) return;
+        try
+        {
+            string t = Section.Replace(Ansi.Replace(raw, ""), "").Replace("\r\n", "\n").Replace("\r", "");
+            partial.Append(t);
+            string all = partial.ToString();
+            int nl;
+            int start = 0;
+            while ((nl = all.IndexOf('\n', start)) >= 0)
+            {
+                WriteLine(all.Substring(start, nl - start));
+                start = nl + 1;
+            }
+            partial.Length = 0;
+            partial.Append(all.Substring(start));
+        }
+        catch { }
+    }
+
+    void WriteLine(string line)
+    {
+        string t = line.TrimEnd();
+        if (t.Length == 0) return;
+        if (t.StartsWith("[MCC]")) return; // MCC's own status lines, not chat
+        w.WriteLine("[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " + t);
+    }
+
+    public void Close()
+    {
+        try
+        {
+            if (w != null)
+            {
+                if (partial.Length > 0) WriteLine(partial.ToString());
+                partial.Length = 0;
+                w.Dispose();
+            }
+        }
+        catch { }
+        w = null;
+    }
+}
+
 class MainForm : Form
 {
     static long NowUnix() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds; }
@@ -396,6 +481,10 @@ class MainForm : Form
 
     TextBox exeBox, loginBox, serverBox, inputBox, packBox;
     CheckBox hidePathsBox;
+    CheckBox saveLogBox;
+    Button openLogsBtn;
+    FlowLayoutPanel logRow;
+    ChatLogger chatLog = new ChatLogger();
     Button packBtn;
     System.Windows.Forms.Timer packTimer;
     CheckBox separateBox;
@@ -575,6 +664,27 @@ class MainForm : Form
         discordRow.Controls.Add(discordLabel);
         AddRow(form, "", discordRow, null);
 
+        saveLogBox = new CheckBox();
+        saveLogBox.Text = "Save chat log to file";
+        saveLogBox.AutoSize = true;
+        saveLogBox.Checked = true;
+        saveLogBox.Margin = new Padding(3, 8, 14, 4);
+        saveLogBox.CheckedChanged += delegate { SaveSettings(); };
+        openLogsBtn = MakeButton("Open logs");
+        openLogsBtn.Size = new Size(96, 28);
+        openLogsBtn.Margin = new Padding(0, 3, 0, 0);
+        openLogsBtn.Click += delegate
+        {
+            try { Process.Start("explorer.exe", "\"" + ChatLogger.LogDir() + "\""); }
+            catch { }
+        };
+        logRow = new FlowLayoutPanel();
+        logRow.AutoSize = true;
+        logRow.Margin = new Padding(0);
+        logRow.Controls.Add(saveLogBox);
+        logRow.Controls.Add(openLogsBtn);
+        AddRow(form, "", logRow, null);
+
         AddRow(form, "", btns, null);
 
         root = new TableLayoutPanel();
@@ -653,7 +763,7 @@ class MainForm : Form
         presence.SetActivity("In the launcher", "AerionCraft", appStart);
         presence.Start();
 
-        FormClosing += delegate { gameRun = false; SaveSettings(); KillProc(); presence.Stop(); };
+        FormClosing += delegate { gameRun = false; SaveSettings(); KillProc(); chatLog.Close(); presence.Stop(); };
     }
 
     // ---------- game panel: minimap, WASD and inventory over MCC's MCP server ----------
@@ -1534,6 +1644,10 @@ class MainForm : Form
         discordBox.ForeColor = t.Dim;
         discordBox.BackColor = t.Panel;
         discordRow.BackColor = t.Panel;
+        saveLogBox.ForeColor = t.Dim;
+        saveLogBox.BackColor = t.Panel;
+        logRow.BackColor = t.Panel;
+        StyleBtn(openLogsBtn, t.Field, t.Text);
         foreach (Label l in dimLabels) { l.ForeColor = t.Dim; l.BackColor = t.Panel; }
         foreach (TextBox b in fields) { b.BackColor = t.Field; b.ForeColor = t.Text; }
 
@@ -1721,6 +1835,7 @@ class MainForm : Form
                 }
                 else if (k == "server") serverBox.Text = v;
                 else if (k == "separate") separateBox.Checked = (v == "1");
+                else if (k == "chatlog") saveLogBox.Checked = (v != "0");
                 else if (k == "discord") discordBox.Checked = (v == "1");
                 else if (k == "game") showGame = (v == "1");
                 else if (k == "mcpport")
@@ -1769,7 +1884,7 @@ class MainForm : Form
         {
             File.WriteAllLines(settingsPath, new string[] {
                 "exe=" + exeBox.Text, "login=" + loginBox.Text, "server=" + serverBox.Text, "pack=" + packBox.Text, "hidepaths=" + (hidePathsBox.Checked ? "1" : "0"),
-                "separate=" + (separateBox.Checked ? "1" : "0"), "discord=" + (discordBox.Checked ? "1" : "0"),
+                "separate=" + (separateBox.Checked ? "1" : "0"), "chatlog=" + (saveLogBox.Checked ? "1" : "0"), "discord=" + (discordBox.Checked ? "1" : "0"),
                 "win=" + WinString(), "theme=" + theme.Name, "game=" + (gameOn ? "1" : "0"), "mcpport=" + mcpPort }, Encoding.UTF8);
         }
         catch { }
@@ -1843,12 +1958,18 @@ class MainForm : Form
             AppendRaw("Failed to start: " + em + "\n");
             return;
         }
+        if (saveLogBox.Checked && chatLog.Open(server))
+            AppendRaw("[AerionCraft] Saving chat log to logs\\" + Path.GetFileName(chatLog.FilePath) + "\n");
         StartPump(proc.StandardOutput);
         StartPump(proc.StandardError);
         proc.EnableRaisingEvents = true;
         proc.Exited += delegate
         {
-            try { BeginInvoke((MethodInvoker)delegate { SetRunning(false); presence.SetActivity("In the launcher", "AerionCraft", appStart); AppendRaw("\n[AerionCraft] MCC exited.\n"); }); } catch { }
+            try { BeginInvoke((MethodInvoker)delegate { SetRunning(false); presence.SetActivity("In the launcher", "AerionCraft", appStart); AppendRaw("\n[AerionCraft] MCC exited.\n");
+                System.Windows.Forms.Timer ct = new System.Windows.Forms.Timer();
+                ct.Interval = 500;
+                ct.Tick += delegate { ct.Stop(); ct.Dispose(); if (proc == null || proc.HasExited) chatLog.Close(); };
+                ct.Start(); }); } catch { }
         };
         SetRunning(true);
         inputBox.Focus();
@@ -1892,7 +2013,7 @@ class MainForm : Form
 
     void Post(string text)
     {
-        try { BeginInvoke((MethodInvoker)delegate { AppendColored(text, true); }); } catch { }
+        try { BeginInvoke((MethodInvoker)delegate { chatLog.Feed(text); AppendColored(text, true); }); } catch { }
     }
 
     // ---------- colour rendering ----------
