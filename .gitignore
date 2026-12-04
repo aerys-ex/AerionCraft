@@ -1,0 +1,8 @@
+*.exe
+*.backup
+mcc-probe.txt
+probe.*
+
+logs/
+*.zip
+RELEASE_NOTES_v*.md
